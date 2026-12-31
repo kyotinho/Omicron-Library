@@ -1,11 +1,10 @@
 // Mapa de conhecimento: capítulos por etapa, com o que cada um pede antes.
-import { calm } from './charts.js';
 import { PRE } from './ordem.js';
 const STAGES = ['Fundação', 'Núcleo', 'Aplicado', 'Avançado', 'Especialização', 'Fronteira'];
 export function mapHTML(X, p) {
   return `<div class="map" data-map><svg class="map-e" aria-hidden="true"></svg>${STAGES.map(sg => {
     const cs = X.rows(p, sg).map(t => t.code); if (!cs.length) return '';
-    return `<section class="map-c"><h3>${sg}</h3><div>${cs.map(c => { const ch = X.CH[c], st = X.stats(ch.lessons.map(l => l.id)), w = ch.weights[p.col];
+    return `<section class="map-c"><h2>${sg}</h2><div>${cs.map(c => { const ch = X.CH[c], st = X.stats(ch.lessons.map(l => l.id)), w = ch.weights[p.col];
       return `<a class="node w${w} ${st.p === 100 ? 'full' : ''}" href="#/ch/${c}" data-code="${c}" style="--p:${st.p}%"><span class="node-t">${X.esc(X.shortTitle(ch))}</span><small>${w === 'E' ? 'essencial' : w === 'R' ? 'recomendado' : 'opcional'}${st.done ? `, ${st.done}/${st.total}` : ''}</small></a>`; }).join('')}</div></section>`; }).join('')}</div>`;
 }
 export function mountMap(root) {
@@ -27,17 +26,10 @@ export function mountMap(root) {
   const hot = c => { const s = c ? up(c) : null; if (s) s.add(c); map.classList.toggle('hot', !!c); map.querySelectorAll('.node').forEach(n => n.classList.toggle('on', !!s && s.has(n.dataset.code))); svg.querySelectorAll('path').forEach(p => p.classList.toggle('on', !!s && s.has(p.dataset.a) && s.has(p.dataset.b))); };
   const over = e => { const n = e.target.closest('.node'); hot(n && n.dataset.code); };
   map.addEventListener('pointerover', over); map.addEventListener('pointerleave', () => hot(null)); map.addEventListener('focusin', over); map.addEventListener('focusout', () => hot(null));
-  const ro = new ResizeObserver(lay); ro.observe(map); lay(); if (!calm()) { svg.classList.add('trace'); }
+  const ro = new ResizeObserver(lay); ro.observe(map); lay();
   return () => ro.disconnect();
-}
-// Troca de perfil: cada capítulo desliza da posição antiga para a nova
-export function swapMap(root, html, mount) {
-  const old = new Map([...root.querySelectorAll('.node')].map(n => [n.dataset.code, n.getBoundingClientRect()])); root.innerHTML = html;
-  if (!calm()) root.querySelectorAll('.node').forEach(n => { const a = old.get(n.dataset.code), b = n.getBoundingClientRect(); if (a) n.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
-  return mount(root);
 }
 export function pageMapa(X) {
   const p = X.profile();
-  return `${X.crumbs(X.A('#/hoje', 'Hoje'), 'Mapa')}<h1>Mapa do conhecimento</h1><p class="muted lead">Os capítulos na ordem de ${X.esc(p.name)}. No computador, passe o ponteiro sobre um deles para acender o que ajuda a estudar antes. O preenchimento dourado é o que você já concluiu.</p>
-    <div class="row" style="margin:0 0 14px"><a class="btn small" href="#/trilha">Ver como lista</a><a class="btn small" href="#/perfil">Mudar de perfil</a></div>${mapHTML(X, p)}`;
+  return X.band('Mapa de capítulos', `Na ordem de ${X.esc(p.name)}. No computador, passe o ponteiro sobre um capítulo para ver o que ajuda a estudar antes. A barra no pé de cada um é o que você já concluiu.`) + X.page(X.trackNav('mapa') + mapHTML(X, p));
 }

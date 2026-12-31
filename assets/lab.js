@@ -1,11 +1,13 @@
-// Laboratório: simuladores que rodam no navegador. Todos os dados são simulados.
+// Simuladores que rodam no navegador. Todos os dados são simulados.
 import * as Q from './quant.js';
 import { xy, nf, pf, hist } from './charts.js';
+import { fanHTML, mountFan, quizHTML, mountQuiz } from './extras.js';
 
 const R = (k, label, min, max, step, val, f = v => nf(v, 0)) => ({ t: 'range', k, label, min, max, step, val, f });
 const T = (k, label, val = false) => ({ t: 'check', k, label, val });
 const O = (k, label, opts, val) => ({ t: 'sel', k, label, opts, val });
 const seedBtn = label => ({ t: 'seed', k: 'seed', label, val: 11 });
+const sf = (v, d) => (v > 0 ? '+' : '') + pf(v, d); // ganho e perda sempre com sinal
 const pct0 = v => pf(v / 100, 0), pct1 = v => pf(v / 100, 1);
 
 export const LABS = [
@@ -17,12 +19,12 @@ export const LABS = [
     const p = Q.regimePrices({ seed: v.seed }), slow = Math.max(v.slow, v.fast + 1), a = Q.backtest(p, { fast: v.fast, slow, stop: v.stop / 100, peek: v.peek }), b = Q.perf(p.map(x => x / p[0]), p.slice(1).map((x, i) => x / p[i] - 1)), h = p.map(x => x / p[0]);
     const every = 5, take = f => p.map((_, i) => i).filter(i => i % every === 0 || i === p.length - 1).map(i => [i / 252, f(i)]);
     const dd = s => { let m = 0; return s.map(x => (m = Math.max(m, x), x / m - 1)); }, da = dd(a.eq), db = dd(h);
-    ui.kpis([['Retorno ao ano', pf(a.cagr), `comprar e esperar: ${pf(b.cagr)}`], ['Sharpe', nf(a.sharpe), `comprar e esperar: ${nf(b.sharpe)}`], ['Queda máxima', pf(a.maxdd), `comprar e esperar: ${pf(b.maxdd)}`], ['Trocas', nf(a.trades, 0), `em ${nf(p.length / 252, 0)} anos`]]);
+    ui.kpis([['Retorno ao ano', sf(a.cagr), `comprar e esperar: ${sf(b.cagr)}`], ['Sharpe', nf(a.sharpe), `comprar e esperar: ${nf(b.sharpe)}`], ['Queda máxima', pf(a.maxdd), `comprar e esperar: ${pf(b.maxdd)}`], ['Trocas', nf(a.trades, 0), `em ${nf(p.length / 252, 0)} anos`]]);
     xy(ui.a, { aria: 'Patrimônio da regra e de comprar e esperar, por ano', yTitle: 'Patrimônio simulado (começa em 1)', xTitle: 'Anos', fx: x => nf(x, 0), tx: x => `Ano ${nf(x, 1)}`, fy: x => nf(x, 1), ty: x => nf(x, 2), lines: [{ name: 'Regra das médias', c: 'c1', pts: take(i => a.eq[i]) }, { name: 'Comprar e esperar', c: 'c2', pts: take(i => h[i]) }] });
     xy(ui.b, { h: 190, aria: 'Queda em relação ao topo', yTitle: 'Queda desde o topo', fx: x => nf(x, 0), tx: x => `Ano ${nf(x, 1)}`, fy: x => pf(x, 0), ty: x => pf(x, 1), hrefs: v.stop ? [{ v: -v.stop / 100, label: `limite de ${v.stop}%` }] : [], lines: [{ name: 'Regra das médias', c: 'c1', pts: take(i => da[i]) }, { name: 'Comprar e esperar', c: 'c2', pts: take(i => db[i]) }] });
     if (v.peek) { const c = Q.backtest(p, { fast: v.fast, slow, stop: v.stop / 100 }); ui.say(`Com o erro ligado o Sharpe aparece como ${nf(a.sharpe)}. Sem ele, é ${nf(c.sharpe)}. A diferença é informação que você não teria na hora.`, 'warn'); }
     else ui.say(a.killed > 0 ? `O limite de queda disparou no ano ${nf(a.killed / 252, 1)} e a regra ficou fora do mercado até o fim.` : a.sharpe > b.sharpe ? 'Nesta série a regra foi melhor por unidade de risco. Sorteie outras antes de acreditar.' : 'Nesta série a regra perdeu de comprar e esperar por unidade de risco.');
-    ui.table(['Medida', 'Regra', 'Comprar e esperar'], [['Retorno total', pf(a.total), pf(b.total)], ['Retorno ao ano', pf(a.cagr), pf(b.cagr)], ['Volatilidade', pf(a.vol), pf(b.vol)], ['Sharpe', nf(a.sharpe), nf(b.sharpe)], ['Queda máxima', pf(a.maxdd), pf(b.maxdd)]]);
+    ui.table(['Medida', 'Regra', 'Comprar e esperar'], [['Retorno total', sf(a.total), sf(b.total)], ['Retorno ao ano', sf(a.cagr), sf(b.cagr)], ['Volatilidade', pf(a.vol), pf(b.vol)], ['Sharpe', nf(a.sharpe), nf(b.sharpe)], ['Queda máxima', pf(a.maxdd), pf(b.maxdd)]]);
   } },
 { id: 'opcoes', name: 'Opções e gregas', q: 'O que acontece com o preço de uma opção quando tudo se mexe?', chs: ['O1', 'F4', 'M8'],
   about: 'Preço por Black-Scholes, sem dividendos e com volatilidade constante. Vega e rho são por 1 ponto percentual; teta é por dia corrido.',
@@ -46,9 +48,9 @@ export const LABS = [
     const lo = end.filter(x => x < 100).length / 1000, hi = Q.quantile(s, 0.985);
     ui.kpis([['Chance de perda', pf(lo), `pela fórmula exata: ${pf(Q.probBelow(o))}`], ['VaR 95%', r.var > 0 ? `R$ ${nf(r.var, 1)}` : 'sem perda', 'em cada R$ 100'], ['ES 95%', r.es > 0 ? `R$ ${nf(r.es, 1)}` : 'sem perda', 'perda média nos piores 5%'], ['Mediana final', `R$ ${nf(Q.quantile(s, .5), 1)}`, `média: R$ ${nf(Q.mean(end), 1)}`]]);
     const med = at(.5), p95 = at(.95), p5 = at(.05);
-    xy(ui.a, { aria: 'Trajetórias simuladas com percentis 5, 50 e 95', yTitle: 'Patrimônio simulado (R$)', xTitle: 'Anos', fx: x => nf(x, v.T > 3 ? 0 : 1), tx: x => `Ano ${nf(x, 1)}`, ty: y => `R$ ${nf(y, 1)}`, y: [Math.max(0, s[5] - 8), Math.max(hi, 115)], x: [0, v.T], many: ps.slice(0, 110).map(p => [...p].map((y, t) => [t / steps * v.T, y])), lines: [{ name: 'Mediana', c: 'c1', pts: med }, { name: 'Melhores 5%', c: 'c2', pts: p95 }, { name: 'Piores 5%', c: 'c3', pts: p5 }] });
-    const bars = hist(end, 28, s[0], hi).map(b => ({ ...b, c: b.x1 <= 100 ? 'c3' : 'c1' }));
-    xy(ui.b, { h: 200, aria: 'Distribuição do valor final', yTitle: 'Cenários', xTitle: 'Valor final (R$); em vermelho, abaixo do início', bars: { name: 'cenários', items: bars, tip: b => `R$ ${nf(b.x0, 0)} a R$ ${nf(b.x1, 0)}` }, vrefs: [{ v: 100, label: 'início' }, { v: Q.quantile(s, .05), label: '5% piores' }] });
+    xy(ui.a, { aria: 'Trajetórias simuladas com percentis 5, 50 e 95', yTitle: 'Patrimônio simulado (R$)', xTitle: 'Anos', fx: x => nf(x, v.T > 3 ? 0 : 1), tx: x => `Ano ${nf(x, 1)}`, ty: y => `R$ ${nf(y, 1)}`, y: [Math.max(0, s[5] - 8), Math.max(hi, 115)], x: [0, v.T], many: ps.slice(0, 110).map(p => [...p].map((y, t) => [t / steps * v.T, y])), lines: [{ name: 'Mediana', c: 'c1', pts: med }, { name: 'Melhores 5%', c: 'c2', pts: p95 }, { name: 'Piores 5%', c: 'c3', dash: 1, pts: p5 }] });
+    const bars = hist(end, 28, s[0], hi).map(b => ({ ...b, c: b.x1 <= 100 ? 'c3' : 'c2' })), gain = x => sf(x / 100 - 1, 0);
+    xy(ui.b, { h: 200, aria: 'Distribuição do valor final', yTitle: 'Cenários', xTitle: 'Valor final (R$)', bars: { name: 'cenários', items: bars, key: [['c3', 'Perda (−): terminou abaixo de R$ 100'], ['c2', 'Ganho (+): terminou acima']], tip: b => `R$ ${nf(b.x0, 0)} a R$ ${nf(b.x1, 0)} (${gain(b.x0)} a ${gain(b.x1)})` }, vrefs: [{ v: 100, label: 'início' }, { v: Q.quantile(s, .05), label: '5% piores' }] });
     ui.say(`A média sobe com o retorno esperado, mas a mediana cresce só ${pf(o.mu - o.sigma ** 2 / 2)} ao ano: a volatilidade cobra metade do seu quadrado.`);
     ui.table(['Percentil', 'Valor final (R$)'], [1, 5, 25, 50, 75, 95, 99].map(q => [`${q}%`, nf(Q.quantile(s, q / 100), 1)]));
   } },
@@ -58,10 +60,10 @@ export const LABS = [
   ctl: [R('p', 'Chance de ganhar', 30, 80, 1, 55, pct0), R('b', 'Quanto paga', 0.5, 3, 0.1, 1, v => `${nf(v, 1)} para 1`), R('f', 'Fração apostada', 1, 60, 1, 10, pct0), seedBtn('Sortear de novo')],
   run(v, ui) {
     const p = v.p / 100, f = v.f / 100, k = Q.kelly(p, v.b), g = Q.growth(f, p, v.b), ps = Q.betPaths({ p, b: v.b, f, n: 300, seed: v.seed }), end = ps.map(x => x[200]).sort((a, b) => a - b), half = ps.filter(x => Math.min(...x) <= .5).length / 300, xs = Array.from({ length: 81 }, (_, i) => i / 100).filter(x => x < .8), lg = x => Math.max(-4, Math.log10(x));
-    ui.kpis([['Fração de Kelly', pf(k), k ? 'a que mais faz crescer' : 'sem vantagem, não aposte'], ['Crescimento por rodada', pf(g, 2), `no melhor caso: ${pf(Q.growth(k, p, v.b), 2)}`], ['Capital mediano no fim', `${nf(Q.quantile(end, .5), 2)}×`, 'depois de 200 apostas'], ['Caíram à metade', pf(half, 0), 'dos 300 jogadores, em algum momento']]);
+    ui.kpis([['Fração de Kelly', pf(k), k ? 'a que mais faz crescer' : 'sem vantagem, não aposte'], ['Crescimento por rodada', sf(g, 2), `no melhor caso: ${pf(Q.growth(k, p, v.b), 2)}`], ['Capital mediano no fim', `${nf(Q.quantile(end, .5), 2)}×`, 'depois de 200 apostas'], ['Caíram à metade', pf(half, 0), 'dos 300 jogadores, em algum momento']]);
     xy(ui.a, { aria: 'Crescimento por rodada para cada fração apostada', yTitle: 'Crescimento por rodada', xTitle: 'Fração apostada', fx: x => pf(x, 0), tx: x => `Apostando ${pf(x, 0)}`, fy: y => pf(y, 1), ty: y => pf(y, 2), y: [Math.min(-.03, Math.max(-.25, g * 1.3)), Math.max(.01, Q.growth(k, p, v.b) * 1.35)], hrefs: [{ v: 0, label: 'não cresce' }], vrefs: [{ v: k, label: `Kelly ${pf(k, 0)}` }, ...(Math.abs(k - f) > .004 ? [{ v: f, label: `você ${pf(f, 0)}` }] : [])], lines: [{ name: 'Crescimento', c: 'c1', pts: xs.map(x => [x, Q.growth(x, p, v.b)]) }] });
     const q = z => Array.from({ length: 41 }, (_, i) => [i * 5, lg(Q.quantile(ps.map(x => x[i * 5]).sort((a, b) => a - b), z))]);
-    xy(ui.b, { h: 230, aria: 'Capital de 300 jogadores em escala logarítmica', yTitle: 'Capital (escala logarítmica)', xTitle: 'Apostas', tx: x => `Depois de ${nf(x, 0)} apostas`, fy: y => { const w = 10 ** y; return nf(w, w < .1 ? 2 : w < 1 ? 1 : 0) + '×'; }, ty: y => nf(10 ** y, 2) + '×', many: ps.slice(0, 60).map(x => x.filter((_, i) => i % 4 === 0).map((y, i) => [i * 4, lg(y)])), lines: [{ name: 'Mediana', c: 'c1', pts: q(.5) }, { name: 'Piores 10%', c: 'c3', pts: q(.1) }] });
+    xy(ui.b, { h: 230, aria: 'Capital de 300 jogadores em escala logarítmica', yTitle: 'Capital (escala logarítmica)', xTitle: 'Apostas', tx: x => `Depois de ${nf(x, 0)} apostas`, fy: y => { const w = 10 ** y; return nf(w, w < .1 ? 2 : w < 1 ? 1 : 0) + '×'; }, ty: y => nf(10 ** y, 2) + '×', many: ps.slice(0, 60).map(x => x.filter((_, i) => i % 4 === 0).map((y, i) => [i * 4, lg(y)])), lines: [{ name: 'Mediana', c: 'c1', pts: q(.5) }, { name: 'Piores 10%', c: 'c3', dash: 1, pts: q(.1) }] });
     ui.say(!k ? 'Sem vantagem, qualquer aposta repetida encolhe o capital.' : f > 2 * k ? 'Você tem vantagem e mesmo assim o capital mediano encolhe: a aposta é maior que o dobro de Kelly.' : f > k ? 'Acima de Kelly você cresce menos e sofre mais. Não há motivo para ficar aqui.' : `Você usa ${pf(f / k, 0)} de Kelly e captura ${pf(g / Q.growth(k, p, v.b), 0)} do crescimento máximo.`, k && f > 2 * k ? 'warn' : '');
     ui.table(['Fração', 'Crescimento por rodada'], [.25, .5, 1, 1.5, 2].map(m => [`${nf(m, 2)} × Kelly (${pf(m * k, 1)})`, m * k < 1 ? pf(Q.growth(m * k, p, v.b), 3) : 'quebra']));
   } },
@@ -97,43 +99,28 @@ export const LABS = [
   ctl: [R('c', 'Cupom ao ano', 0, 15, 1, 10, pct0), R('n', 'Prazo', 1, 30, 1, 10, v => (v > 1 ? `${v} anos` : '1 ano')), R('y', 'Taxa de mercado', 3, 20, 0.5, 13, pct1), R('d', 'Choque na taxa', -5, 5, 0.25, 1, v => `${v > 0 ? '+' : ''}${nf(v, 2)} p.p.`)],
   run(v, ui) {
     const o = { coupon: v.c / 100, years: v.n }, y = v.y / 100, d = v.d / 100, b = Q.bond({ ...o, y }), n = Q.bond({ ...o, y: Math.max(.001, y + d) }).price, l1 = x => b.price * (1 - b.modified * (x - y)), l2 = x => l1(x) + b.price * .5 * b.convexity * (x - y) ** 2, xs = Array.from({ length: 81 }, (_, i) => .005 + i * .245 / 80);
-    ui.kpis([['Preço', `R$ ${nf(b.price)}`, 'para R$ 1.000 no vencimento'], ['Duração', `${nf(b.macaulay)} anos`, `modificada: ${nf(b.modified)}`], ['Convexidade', nf(b.convexity, 1), 'quanto a curva se afasta da reta'], ['Com o choque', pf(n / b.price - 1, 2), `pela duração: ${pf(-b.modified * d, 2)}`]]);
+    ui.kpis([['Preço', `R$ ${nf(b.price)}`, 'para R$ 1.000 no vencimento'], ['Duração', `${nf(b.macaulay)} anos`, `modificada: ${nf(b.modified)}`], ['Convexidade', nf(b.convexity, 1), 'quanto a curva se afasta da reta'], ['Com o choque', sf(n / b.price - 1, 2), `pela duração: ${sf(-b.modified * d, 2)}`]]);
     xy(ui.a, { aria: 'Preço do título para cada taxa, com as aproximações', yTitle: 'Preço (R$)', xTitle: 'Taxa de mercado', fx: x => pf(x, 0), tx: x => `Taxa de ${pf(x)}`, ty: p => `R$ ${nf(p)}`, y: [0, Q.bond({ ...o, y: .03 }).price * 1.02], x: [.005, .25], vrefs: [{ v: y, label: `hoje ${pf(y)}` }], lines: [{ name: 'Preço exato', c: 'c1', pts: xs.map(x => [x, Q.bond({ ...o, y: x }).price]) }, { name: 'Só duração', c: 'c2', pts: xs.map(x => [x, l1(x)]) }, { name: 'Duração e convexidade', c: 'c3', dash: 1, pts: xs.map(x => [x, l2(x)]) }] });
     ui.html(ui.b, '');
     ui.say(`Uma mudança de ${nf(v.d, 2)} ponto${Math.abs(v.d) >= 2 ? 's' : ''} leva o preço de R$ ${nf(b.price)} para R$ ${nf(n)}. A duração sozinha erra por R$ ${nf(Math.abs(n - l1(y + d)))}; com convexidade, o erro é de R$ ${nf(Math.abs(n - l2(y + d)))}.`);
-    ui.table(['Choque', 'Exato', 'Só duração', 'Com convexidade'], [-.02, -.01, .01, .02, .03].filter(s => y + s > 0).map(s => [`${s > 0 ? '+' : ''}${nf(s * 100, 0)} p.p.`, pf(Q.bond({ ...o, y: y + s }).price / b.price - 1, 2), pf(l1(y + s) / b.price - 1, 2), pf(l2(y + s) / b.price - 1, 2)]));
+    ui.table(['Choque', 'Exato', 'Só duração', 'Com convexidade'], [-.02, -.01, .01, .02, .03].filter(s => y + s > 0).map(s => [`${s > 0 ? '+' : ''}${nf(s * 100, 0)} p.p.`, sf(Q.bond({ ...o, y: y + s }).price / b.price - 1, 2), sf(l1(y + s) / b.price - 1, 2), sf(l2(y + s) / b.price - 1, 2)]));
   } },
 ];
 export const labOf = id => LABS.find(l => l.id === id);
 
-const spark = { // miniaturas desenhadas com a mesma matemática dos simuladores
-  backtest: () => { const p = Q.regimePrices({ seed: 11 }); return [Q.backtest(p).eq, p.map(x => x / p[0])]; }, opcoes: () => [Array.from({ length: 40 }, (_, i) => Q.bs({ S: 70 + i * 1.5, K: 100, T: .3, r: .1, sigma: .3 }).price), Array.from({ length: 40 }, (_, i) => Math.max(0, 70 + i * 1.5 - 100))],
-  montecarlo: () => Q.gbm({ n: 7, steps: 40, seed: 4, sigma: .3 }), kelly: () => [Array.from({ length: 40 }, (_, i) => Q.growth(i * .006, .55, 1))], ruido: () => [Array.from({ length: 40 }, (_, i) => Q.expMaxSharpe(3 + i * 12))],
-  carteira: () => null, titulo: () => [Array.from({ length: 40 }, (_, i) => Q.bond({ years: 10, y: .03 + i * .005 }).price)],
-};
-export function sparkSVG(id) {
-  const W = 240, H = 84; let ps = spark[id]();
-  const P = (pts, c) => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return [xs, ys, c, pts]; };
-  let sets = ps ? ps.map((s, k) => P([...s].map((y, i) => [i, y]), k ? 'c2' : 'c1')) : [P(Q.frontier([.16, .11, .09], Q.covMatrix([.24, .06, .16], [[1, .2, .1], [.2, 1, 0], [.1, 0, 1]]), 40, .085, .18).map(p => [p.vol, p.ret]), 'c1')];
-  const x0 = Math.min(...sets.map(s => Math.min(...s[0]))), x1 = Math.max(...sets.map(s => Math.max(...s[0]))), y0 = Math.min(...sets.map(s => Math.min(...s[1]))), y1 = Math.max(...sets.map(s => Math.max(...s[1])));
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${sets.reverse().map(s => { const st = Math.max(1, Math.floor(s[3].length / 90)); return `<path class="l ${s[2]}" vector-effect="non-scaling-stroke" d="${s[3].filter((_, i) => i % st === 0).map((p, i) => `${i ? 'L' : 'M'}${(4 + (p[0] - x0) / (x1 - x0) * (W - 8)).toFixed(1)} ${(H - 6 - (p[1] - y0) / (y1 - y0) * (H - 12)).toFixed(1)}`).join('')}"/>`; }).join('')}</svg>`;
-}
 export function pageLab(id, X) {
-  if (!id) return `${X.crumbs(X.A('#/hoje', 'Hoje'), 'Laboratório')}<h1>Laboratório</h1>
-    <p class="muted lead">Mexa nos números e veja o que muda. Tudo roda no seu navegador, com dados simulados.</p>
-    <div class="labs">${LABS.map(l => `<a class="lab-card" href="#/lab/${l.id}">${sparkSVG(l.id)}<strong>${l.name}</strong><span>${l.q}</span></a>`).join('')}</div>`;
   const l = labOf(id); if (!l) return X.notFound();
   const ctl = c => c.t === 'range' ? `<label class="ctl"><span>${c.label}<output data-out="${c.k}"></output></span><input type="range" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.val}"></label>`
     : c.t === 'check' ? `<label class="ctl chk"><input type="checkbox" data-k="${c.k}"> <span>${c.label}</span></label>`
     : c.t === 'sel' ? `<label class="ctl"><span>${c.label}</span><select data-k="${c.k}">${c.opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`
     : `<button type="button" class="ctl-btn" data-seed>${c.label}</button>`;
   const k = LABS.indexOf(l), nx = LABS[(k + 1) % LABS.length];
-  return `${X.crumbs(X.A('#/hoje', 'Hoje'), X.A('#/lab', 'Laboratório'), l.name)}<h1>${l.name}</h1><p class="muted lead">${l.q}</p>
+  return X.band(l.name, l.q, X.crumbs(X.A('#/ferramentas', 'Ferramentas'), l.name), 'slim') + X.page(`${id === 'ruido' ? quizHTML() : ''}<h2 class="sr">Simulador</h2>
     <div class="lab-page" data-lab="${id}"><form class="lab-ctl" aria-label="Controles">${l.ctl.map(ctl).join('')}<button type="button" class="ghost small" data-restore>Voltar aos valores iniciais</button></form>
     <div class="lab-out"><div class="lab-k" data-kpis></div><p class="lab-say" data-say role="status"></p><div class="plotbox" data-a></div><div class="plotbox" data-b></div>
       <details class="lab-t" data-tw><summary>Ver os números</summary><div data-t></div></details></div></div>
-    <div class="lab-notes"><section><h2>Experimente</h2><ul>${l.tries.map(t => `<li>${t}</li>`).join('')}</ul></section><section><h2>Como funciona</h2><p>${l.about}</p><p>Para entender por trás: ${l.chs.map(c => `<a href="#/ch/${c}">${X.esc(X.CH[c].title)}</a>`).join(', ')}.</p></section></div>
-    <a class="callout next" href="#/lab/${nx.id}"><span><small>Próximo simulador</small><b>${nx.name}</b></span><span class="go">Abrir</span></a>`;
+    ${id === 'montecarlo' ? fanHTML() : ''}<div class="lab-notes"><section><h2>Experimente</h2><ul>${l.tries.map(t => `<li>${t}</li>`).join('')}</ul></section><section><h2>Como funciona</h2><p>${l.about}</p><p>Para entender por trás: ${l.chs.map(c => `<a href="#/ch/${c}">${X.esc(X.shortTitle(X.CH[c]))}</a>`).join(', ')}.</p></section></div>
+    <a class="callout next" href="#/lab/${nx.id}"><span><small>Próximo simulador</small><b>${nx.name}</b></span><span class="go">Abrir</span></a>`);
 }
 export function mountLab(root) {
   const box = root.querySelector('[data-lab]'); if (!box) return;
@@ -150,6 +137,6 @@ export function mountLab(root) {
   box.addEventListener('input', e => { const i = e.target; if (!i.dataset.k) return; const c = l.ctl.find(x => x.k === i.dataset.k); v[c.k] = c.t === 'check' ? i.checked : c.t === 'range' ? +i.value : i.value; sync(); go(); });
   box.addEventListener('submit', e => e.preventDefault());
   box.addEventListener('click', e => { if (e.target.closest('[data-seed]')) { v.seed = 1 + Math.floor(Math.random() * 1e6); go(); } if (e.target.closest('[data-restore]')) { l.ctl.forEach(c => (v[c.k] = c.val)); sync(); go(); } });
-  sync(); l.run(v, ui);
-  return () => cancelAnimationFrame(raf);
+  sync(); l.run(v, ui); mountQuiz(root); const off = mountFan(root);
+  return () => { cancelAnimationFrame(raf); off && off(); };
 }

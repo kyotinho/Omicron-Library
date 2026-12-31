@@ -1,2 +1,2 @@
-{ "name": "Omicron", "short_name": "Omicron", "start_url": "./#/hoje", "display": "standalone", "background_color": "#222831", "theme_color": "#222831", "lang": "pt-BR",
+{ "name": "Omicron", "short_name": "Omicron", "start_url": "./#/hoje", "display": "standalone", "background_color": "#000103", "theme_color": "#000103", "lang": "pt-BR",
   "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

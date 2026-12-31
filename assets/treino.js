@@ -33,26 +33,24 @@ const T0 = S => (S.treino = Object.assign({ contas: [], prova: [], q: {} }, S.tr
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.max(0, s % 60)).padStart(2, '0')}`;
 
 export function pageTreino(sub, X, q) {
-  const t = T0(X.S), cr = (...x) => X.crumbs(X.A('#/hoje', 'Hoje'), ...x), it = X.TR.itens, best = a => (a.length ? Math.max(...a.map(z => z.s)) : null);
-  if (sub === 'contas') return `${cr(X.A('#/treino', 'Treino'), 'Contas de cabeça')}<h1>Contas de cabeça</h1><p class="muted lead">Dois minutos, quantas você conseguir. A próxima aparece assim que você acerta.</p><div class="game card" data-game="contas"></div>`;
-  if (sub === 'prova') return `${cr(X.A('#/treino', 'Treino'), '80 em 8')}<h1>80 em 8</h1><p class="muted lead">Oitenta contas em oito minutos, no formato comum em testes de trading. Acerto vale 1, erro tira 1 e pular não muda nada.</p><div class="game card" data-game="prova"></div>`;
-  if (sub === 'questoes') return `${cr(X.A('#/treino', 'Treino'), 'Questões')}<h1>Questões de entrevista</h1><div class="game" data-game="questoes" data-q="${X.esc(q.q || '')}" data-tema="${X.esc(q.tema || '')}"></div>`;
-  const ok = it.filter(x => t.q[x.id]?.ok).length, bc = best(t.contas), bp = best(t.prova);
-  return `${cr('Treino')}<h1>Treino</h1><p class="muted lead">O que as entrevistas cobram e a leitura não treina: rapidez, probabilidade e explicar o raciocínio.</p>
-    <div class="modes">
-      <a class="mode" href="#/treino/contas"><span class="mode-eq" aria-hidden="true">37 × 8</span><strong>Contas de cabeça</strong><span>Dois minutos contra o relógio.</span><small>${bc === null ? 'Você ainda não jogou.' : `Seu recorde é ${bc}, em ${t.contas.length} ${t.contas.length > 1 ? 'sessões' : 'sessão'}.`}</small></a>
-      <a class="mode" href="#/treino/prova"><span class="mode-eq" aria-hidden="true">8:00</span><strong>80 em 8</strong><span>Prova de múltipla escolha com desconto por erro.</span><small>${bp === null ? 'Você ainda não fez.' : `Sua melhor nota é ${bp}.`}</small></a>
-      <a class="mode" href="#/treino/questoes"><span class="mode-eq" aria-hidden="true">P(A | B)</span><strong>Questões de entrevista</strong><span>${it.length} questões com explicação.</span><small>${ok} de ${it.length} resolvidas.</small></a>
-    </div>
-    ${t.contas.length > 1 ? `<h2>Suas sessões de contas</h2><div class="card" data-hist></div>` : ''}
-    <h2>Por tema</h2><div class="card">${Object.entries(X.TR.temas).map(([k, n]) => { const xs = it.filter(x => x.tema === k), d = xs.filter(x => t.q[x.id]?.ok).length; return `<div class="arearow"><a href="#/treino/questoes?tema=${k}">${n}</a>${X.bar(X.pct(d, xs.length))}<span class="muted tiny">${d}/${xs.length}</span></div>`; }).join('')}</div>
-    <p class="muted" style="margin-top:18px">Para mais volume, veja os ${X.A('#/area/rec/practice', 'sites de treino')} nos recursos. O que cada etapa mede está na lição ${X.A('#/item/' + encodeURIComponent('om:O4:4'), 'O processo seletivo')}.</p>`;
+  const t = T0(X.S), it = X.TR.itens, head = (n, s) => X.band(n, s, X.crumbs(X.A('#/ferramentas', 'Ferramentas'), n), 'slim');
+  if (sub === 'contas') return head('Contas de cabeça', 'Dois minutos, quantas você conseguir. A próxima aparece assim que você acerta.') + X.page(`<h2 class="sr">Jogo</h2><div class="game card" data-game="contas"></div>
+    <div class="card warm"><h2>Conta rápida, sem relógio</h2><form data-mini><label for="mini" data-mq></label><input id="mini" inputmode="numeric" autocomplete="off" aria-describedby="minis"></form><p id="minis" data-ms role="status">Digite a resposta para aquecer.</p></div>
+    ${t.contas.length > 1 ? '<h2>Suas sessões</h2><div class="card" data-hist></div>' : ''}`, 'narrow');
+  if (sub === 'prova') return head('80 em 8', 'Oitenta contas em oito minutos, no formato comum em testes de trading. Acerto vale 1, erro tira 1 e pular não muda nada.') + X.page(`<h2 class="sr">Prova</h2><div class="game card" data-game="prova"></div>
+    <p class="muted">O que cada etapa de uma seleção mede está na lição ${X.A('#/item/' + encodeURIComponent('om:O4:4'), 'O processo seletivo')}.</p>`, 'narrow');
+  if (sub === 'questoes') return head('Questões de entrevista', `${it.length} questões com a explicação de cada resposta.`) + X.page(`<h2 class="sr">Questão</h2><div class="game" data-game="questoes" data-q="${X.esc(q.q || '')}" data-tema="${X.esc(q.tema || '')}"></div>
+    <h2>Seu progresso por tema</h2><div class="card">${Object.entries(X.TR.temas).map(([k, n]) => { const xs = it.filter(x => x.tema === k), d = xs.filter(x => t.q[x.id]?.ok).length; return `<div class="arearow"><a href="#/treino/questoes?tema=${k}">${n}</a>${X.bar(X.pct(d, xs.length))}<span class="muted tiny">${d}/${xs.length}</span></div>`; }).join('')}</div>
+    <p class="muted" style="margin-top:18px">Para mais volume, veja os ${X.A('#/area/rec/practice', 'sites de treino')} nos recursos.</p>`, 'narrow');
+  return X.notFound();
 }
 // Questão do dia: a mesma o dia todo, sem repetir até a lista acabar
 export function questaoDoDia(itens, dia) { const d = Math.floor(Date.parse(dia + 'T12:00:00Z') / 864e5); return itens[(d * 7) % itens.length]; }
 
 export function mountTreino(root, X, xy) {
   const h = $('[data-hist]', root); if (h) { const c = X.S.treino.contas.slice(-30); xy(h, { h: 190, aria: 'Pontuação por sessão', yTitle: 'Acertos em dois minutos', xTitle: 'Sessão', xt: c.map((_, i) => i + 1).filter(i => c.length < 9 || i % 5 === 0), tx: (x) => `Sessão ${x}, ${X.br(c[x - 1].d)}`, y: [0, Math.max(...c.map(z => z.s)) * 1.15], lines: [{ name: 'acertos', c: 'c1', pts: c.map((z, i) => [i + 1, z.s]) }] }); }
+  const mini = $('[data-mini]', root);
+  if (mini) { let c, k = 0; const inp = $('#mini', root), nq = () => { c = conta(); $('[data-mq]', root).textContent = c[0]; inp.value = ''; }; nq(); mini.onsubmit = e => e.preventDefault(); inp.oninput = () => { if (parseNum(inp.value)?.v === c[1]) { k++; $('[data-ms]', root).textContent = k === 1 ? 'Certo. Outra?' : `${k} certas.`; nq(); } }; }
   const g = $('[data-game]', root); if (!g) return;
   return { contas, prova: jogoProva, questoes }[g.dataset.game](g, X);
 }
@@ -70,7 +68,7 @@ function contas(g, X) {
   const fim = () => {
     clearInterval(iv); const t = T0(X.S), old = t.contas.length ? Math.max(...t.contas.map(z => z.s)) : null; if (s) { t.contas.push({ d: X.today(), s }); t.contas = t.contas.slice(-200); X.bump(); X.save(); }
     const slow = [...log].sort((a, b) => b[1] - a[1]).slice(0, 3);
-    g.innerHTML = `<div class="g-end"><b class="g-big">${s}</b><p>${s === 1 ? 'conta certa' : 'contas certas'}${old !== null && s > old ? '. Novo recorde!' : old !== null ? `. Seu recorde é ${old}.` : '.'}</p>${slow.length ? `<p class="muted">Mais demoradas: ${slow.map(z => `${z[0]} (${nf(z[1], 1)} s)`).join(', ')}.</p>` : ''}<div class="row"><button class="primary" data-go>Jogar de novo</button><a class="btn" href="#/treino">Voltar ao Treino</a></div></div>`; $('[data-go]', g).onclick = start;
+    g.innerHTML = `<div class="g-end"><b class="g-big">${s}</b><p>${s === 1 ? 'conta certa' : 'contas certas'}${old !== null && s > old ? '. Novo recorde!' : old !== null ? `. Seu recorde é ${old}.` : '.'}</p>${slow.length ? `<p class="muted">Mais demoradas: ${slow.map(z => `${z[0]} (${nf(z[1], 1)} s)`).join(', ')}.</p>` : ''}<div class="row"><button class="primary" data-go>Jogar de novo</button><a class="btn" href="#/ferramentas">Ver as ferramentas</a></div></div>`; $('[data-go]', g).onclick = start;
   };
   g.innerHTML = '<div class="g-end"><p>As quatro operações com números inteiros. Use o teclado e não aperte Enter: a resposta certa já avança.</p><button class="primary lg" data-go>Começar</button></div>'; $('[data-go]', g).onclick = start;
   return () => clearInterval(iv);
@@ -84,7 +82,7 @@ function jogoProva(g, X) {
   const fim = () => {
     clearInterval(iv); const ok = a.filter((o, i) => o === qs[i].r).length, bad = a.filter((o, i) => o && o !== qs[i].r).length, s = ok - bad; if (ok + bad) { const t = T0(X.S); t.prova.push({ d: X.today(), s, ok, bad }); X.bump(); X.save(); }
     const er = a.map((o, i) => [qs[i], o]).filter(([q, o]) => o && o !== q.r);
-    qs = null; g.innerHTML = `<div class="g-end"><b class="g-big">${s}</b><p>${ok} certas, ${bad} erradas, ${80 - ok - bad} em branco.</p>${er.length ? `<details><summary>Rever as erradas</summary><table class="t"><thead><tr><th>Conta</th><th>Sua resposta</th><th>Certa</th></tr></thead><tbody>${er.map(([q, o]) => `<tr><td>${q.q}</td><td>${o}</td><td>${q.r}</td></tr>`).join('')}</tbody></table></details>` : ''}<div class="row"><button class="primary" data-go>Fazer de novo</button><a class="btn" href="#/treino">Voltar ao Treino</a></div></div>`;
+    qs = null; g.innerHTML = `<div class="g-end"><b class="g-big">${s}</b><p>${ok} certas, ${bad} erradas, ${80 - ok - bad} em branco.</p>${er.length ? `<details><summary>Rever as erradas</summary><table class="t"><thead><tr><th>Conta</th><th>Sua resposta</th><th>Certa</th></tr></thead><tbody>${er.map(([q, o]) => `<tr><td>${q.q}</td><td>${o}</td><td>${q.r}</td></tr>`).join('')}</tbody></table></details>` : ''}<div class="row"><button class="primary" data-go>Fazer de novo</button><a class="btn" href="#/ferramentas">Ver as ferramentas</a></div></div>`;
   };
   const key = e => { if (qs && /^[1-4]$/.test(e.key)) { e.preventDefault(); pick(qs[k].op[+e.key - 1]); } };
   g.addEventListener('click', e => { const o = e.target.closest('[data-o]'); if (o) pick(o.dataset.o); else if (e.target.closest('[data-stop]')) fim(); else if (e.target.closest('[data-go]')) start(); });

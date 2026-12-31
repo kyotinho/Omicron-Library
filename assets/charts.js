@@ -8,15 +8,16 @@ export function ticks(a, b, n = 5) {
   for (let v = Math.ceil(a / s - 1e-9) * s; v <= b + s * 1e-9; v += s) out.push(Math.abs(v) < s * 1e-9 ? 0 : v);
   return out;
 }
-/* o: { aria, h, lines:[{name,c,pts:[[x,y]],dash}], many:[[ [x,y] ]], bars:{name,c,items:[{x0,x1,y,c}]}, dots:[{x,y,name,c,at:[dx,dy]}],
+/* o: { aria, h, lines:[{name,c,pts:[[x,y]],dash}], many:[[ [x,y] ]], bars:{name,c,items:[{x0,x1,y,c}],key:[[c,texto]]}, dots:[{x,y,name,c,at:[dx,dy]}],
         hrefs/vrefs:[{v,label}], x:[min,max], y:[min,max], fx, fy, xTitle, yTitle, xt } */
 export function xy(el, o) {
+  if (el._skip) return; // cartão de prévia: só o primeiro gráfico
   el._o = o;
   if (!el._ro) { el.classList.add('chart'); el._ro = new ResizeObserver(() => { if (el.clientWidth && el.clientWidth !== el._w) draw(el); }); el._ro.observe(el); wireHover(el); }
   draw(el);
 }
 function draw(el) {
-  const o = el._o, W = (el._w = el.clientWidth || 600), H = o.h || Math.round(Math.max(210, Math.min(330, W * 0.5)));
+  const o = el._o, W = (el._w = el.clientWidth || 600), H = el._h || o.h || Math.round(Math.max(210, Math.min(330, W * 0.5)));
   const fx = o.fx || (v => nf(v, 0)), fy = o.fy || (v => nf(v, 0));
   const lines = o.lines || [], bars = o.bars?.items || [], dots = o.dots || [], many = o.many || [], hr = o.hrefs || [], vr = o.vrefs || [];
   let [x0, x1] = o.x || [Infinity, -Infinity], [y0, y1] = o.y || [Infinity, -Infinity];
@@ -48,7 +49,7 @@ function draw(el) {
   s += hr.map(r => `<text class="lb" x="${W - R - 2}" y="${Y(r.v) - 6}" text-anchor="end">${esc(r.label)}</text>`).join('');
   [...vr].sort((a, b) => a.v - b.v).forEach((r, i) => { const right = X(r.v) > L + (W - L - R) * 0.6; s += `<text class="lb" x="${X(r.v) + (right ? -6 : 6)}" y="${T + 11 + i * 15}" text-anchor="${right ? 'end' : 'start'}">${esc(r.label)}</text>`; });
   s += `<g class="hov" hidden><line class="h" y1="${T}" y2="${H - B}"/></g></svg>`;
-  const lg = lines.filter(l => l.name).length > 1 ? `<div class="legend">${lines.filter(l => l.name).map(l => `<span><i class="${l.c} ${l.dash ? 'dash' : ''}"></i>${esc(l.name)}</span>`).join('')}</div>` : '';
+  const lg = lines.filter(l => l.name).length > 1 ? `<div class="legend">${lines.filter(l => l.name).map(l => `<span><i class="${l.c} ${l.dash ? 'dash' : ''}"></i>${esc(l.name)}</span>`).join('')}</div>` : o.bars?.key && !el._h ? `<div class="legend">${o.bars.key.map(([c, t]) => `<span><i class="${c}"></i>${esc(t)}</span>`).join('')}</div>` : '';
   el.innerHTML = `${lg}<div class="plot">${s}<div class="ctip" hidden></div></div>`;
   el._s = { X, Y, x0, x1, L, R, T, B, W, H, fx: o.tx || fx, fy: o.ty || fy };
 }
